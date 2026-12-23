@@ -1937,6 +1937,18 @@
                         <onclick>$VAR[Action_DialogInfo_PlayMedia]</onclick>
                     </include>
 
+                    <!-- PreShow -->
+                    <include content="Button_Underline_Switcher">
+                        <param name="id">4009</param>
+                        <param name="control">button</param>
+                        <label>PreShow</label>
+                        <onfocus>ClearProperty(DialogInfo.ArtworkView)</onfocus>
+                        <onclick>Dialog.Close(MovieInformation)</onclick>
+                        <onclick>RunScript(plugin.video.themoviedb.helper,close_dialog=1190)</onclick>
+                        <onclick>RunScript(script.preshowexperience,experience,nodialog)</onclick>
+                        <visible>System.AddonIsEnabled(script.preshowexperience) + [String.IsEqual(ListItem.DBType,movie) | String.IsEqual(ListItem.DBType,tvshow) | String.IsEqual(ListItem.DBType,season) | String.IsEqual(ListItem.DBType,episode)]</visible>
+                    </include>
+
                     <!-- Button 0 -->
                     <include content="Button_Underline_Switcher">
                         <param name="id">4002</param>
