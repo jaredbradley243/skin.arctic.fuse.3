@@ -10,9 +10,22 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
 
-      - name: Find newest release
+      - name: Rebase onto newest release
         run: |
+          git config user.name "fuse3-bot"
+          git config user.email "fuse3-bot@users.noreply.github.com"
           git remote add upstream https://github.com/jurialmunkey/skin.arctic.fuse.3.git
           git fetch --tags upstream
-          git tag --merged upstream/piers --sort=-v:refname --list 'v[0-9]*' | head -n 5
+
+          NEW=$(git tag --merged upstream/piers --sort=-v:refname --list 'v[0-9]*' | sed -n 1p)
+          [ -n "$NEW" ] || { echo "No release found"; exit 1; }
+
+          if git merge-base --is-ancestor "$NEW" HEAD; then
+            echo "Already up to date with $NEW"
+            exit 0
+          fi
+
+          git rebase "$NEW"
+          git push --force-with-lease origin HEAD
