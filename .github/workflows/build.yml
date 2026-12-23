@@ -1,0 +1,82 @@
+name: Build skin
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [piers]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      ID: skin.arctic.fuse.3
+      REPO: repository.jaredbradley243
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Copy the skin files
+        run: |
+          mkdir build
+          git archive --prefix=$ID/ HEAD | tar x -C build
+          rm -rf build/$ID/.github
+
+      - name: Set the version
+        run: |
+          python3 - <<'EOF'
+          import os
+          import xml.etree.ElementTree as ET
+
+          path = f"build/{os.environ['ID']}/addon.xml"
+          tree = ET.parse(path)
+          addon = tree.getroot()
+
+          major, rest = addon.get("version").split(".", 1)
+          version = f"{int(major) + 100}.{rest}.{os.environ['GITHUB_RUN_NUMBER']}"
+
+          addon.set("version", version)
+          tree.write(path, encoding="utf-8", xml_declaration=True)
+
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write(f"VERSION={version}\n")
+          print("Building version", version)
+          EOF
+
+      - name: Zip it
+        run: |
+          cd build
+          zip -qr $ID-$VERSION.zip $ID
+          ls -lh
+
+      - name: Assemble the repository
+        run: |
+          mkdir -p out/$ID out/$REPO
+          cp build/$ID-$VERSION.zip build/$ID/icon.png build/$ID/fanart.jpg out/$ID/
+
+          cp -r .github/kodi-repo build/$REPO
+          (cd build && zip -qr ../out/$REPO/$REPO-1.0.0.zip $REPO)
+
+          {
+            echo '<addons>'
+            tail -n +2 build/$ID/addon.xml
+            tail -n +2 build/$REPO/addon.xml
+            echo '</addons>'
+          } > out/addons.xml
+
+          python3 -c "import xml.etree.ElementTree as ET; ET.parse('out/addons.xml')"
+          md5sum out/addons.xml | cut -d' ' -f1 > out/addons.xml.md5
+
+          cp out/$REPO/$REPO-1.0.0.zip out/
+          echo "<a href=\"$REPO-1.0.0.zip\">$REPO-1.0.0.zip</a>" > out/index.html
+          touch out/.nojekyll
+
+      - name: Publish to the kodi branch
+        run: |
+          cd out
+          git init -q -b kodi
+          git config user.name "fuse3-bot"
+          git config user.email "fuse3-bot@users.noreply.github.com"
+          git add .
+          git commit -qm "Publish $VERSION"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" kodi
